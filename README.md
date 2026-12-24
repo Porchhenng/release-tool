@@ -84,6 +84,8 @@ rel deploy qa/v1.3.2-4
 
 This uses the old file from GitHub, but the deploy command of your current code.
 
+For a complete example with Docker, read [docs/docker-deploy.md](docs/docker-deploy.md).
+
 ## Settings in `delivery.json`
 
 | Setting | Meaning |
