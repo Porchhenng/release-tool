@@ -1,0 +1,11 @@
+{
+  "name": "release-tool",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Names, tests, builds, publishes and deploys a version with one command",
+  "type": "module",
+  "bin": { "rel": "bin/rel.mjs" },
+  "files": ["bin", "src"],
+  "engines": { "node": ">=22" },
+  "scripts": { "test": "node --test \"test/*.test.mjs\"" }
+}
