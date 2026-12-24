@@ -48,6 +48,15 @@ test('a delivery is refused before it can do harm', () => {
   assert.equal(locks(), '');
 });
 
+test('files from an earlier step do not stop a delivery on GitHub', () => {
+  const { git, push, good, bad, write } = project();
+  git('switch', '-q', '-c', 'qa/december');
+  push();
+  write('package-lock.json', '{}');
+  bad([], /Commit your changes first\.\n\?\? package-lock\.json/);
+  assert.match(good([], { CI: 'true' }), /changed these files:\n\?\? package-lock\.json(.|\n)*Published qa\/v1\.0\.0-1/);
+});
+
 test('many deliveries of the same commit publish once', async () => {
   const { git, commit, push, copy, start, env, tags, locks } = project();
   git('switch', '-q', '-c', 'qa/december');

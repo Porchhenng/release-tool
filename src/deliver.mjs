@@ -19,7 +19,10 @@ export async function deliver(chosen, typed, dryRun) {
     rule.nameOf(target, typed ?? '1.0.0', 1);
     if (dryRun) return tryOut(target, typed, branch);
 
-    if (git('status', '--porcelain')) throw new Error('Commit your changes first.');
+    const changes = git('status', '--porcelain');
+    // On the Git server nobody edits files. A step before this one made them, such as the install of packages.
+    if (changes && !process.env.CI) throw new Error(`Commit your changes first.\n${changes}`);
+    if (changes) console.log(`The steps before the delivery changed these files:\n${changes}`);
     // On the Git server, a newer merge has its own delivery. A person must have the newest commit.
     if (!process.env.CI) {
       const [newest] = online('ls-remote', 'origin', `refs/heads/${branch}`).split('\t');

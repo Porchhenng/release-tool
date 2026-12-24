@@ -104,7 +104,7 @@ test('GitHub delivers only when a person asks for it', () => {
   const text = it.read(file);
   assert.deepEqual(text.match(/^ {6}- '.*'$/gm).map(line => line.trim().slice(3, -1)), ['develop', 'master', 'dev/**', 'qa/**', 'sit/**']);
   assert.match(text, /runs-on: ubuntu-latest/);
-  assert.match(text, /npm install\n/);
+  assert.match(text, /npm install --no-package-lock\n/);
   assert.match(text, /GH_TOKEN: \$\{\{ github\.token \}\}/);
   assert.match(it.good(['init', '--github']), /Left alone: \.github\/workflows\/deliver\.yml/);
   assert.equal(it.read(file), text);

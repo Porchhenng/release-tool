@@ -27,7 +27,7 @@ function npm() {
     look: scripts.build ? `Make sure that the build writes to the folder "${folder}".` : undefined,
     setup: [
       ...(tool === 'npm' ? [] : ['corepack enable']),
-      tool === 'npm' ? (existsSync('package-lock.json') ? 'npm ci' : 'npm install') : `${tool} install --frozen-lockfile`,
+      tool === 'npm' ? (existsSync('package-lock.json') ? 'npm ci' : 'npm install --no-package-lock') : `${tool} install --frozen-lockfile`,
     ],
     check: hasTest ? `${tool} test` : undefined,
   };
