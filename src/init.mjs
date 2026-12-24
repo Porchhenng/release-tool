@@ -17,14 +17,22 @@ function npm() {
   const tool = existsSync('pnpm-lock.yaml') ? 'pnpm' : existsSync('yarn.lock') ? 'yarn' : 'npm';
   const hasTest = scripts.test && !scripts.test.includes('no test specified');
   const folder = all['react-scripts'] ? 'build' : all.next ? '.next' : 'dist';
-  const names = all.vite ? 'VITE_VERSION=$VERSION VITE_BUILD=$BUILD ' : '';
+  // Vitest brings Vite too, so only the build command shows that this is a Vite website.
+  const names = /\bvite\b/.test(scripts.build) ? 'VITE_VERSION=$VERSION VITE_BUILD=$BUILD ' : '';
+  // A server installs the packages of a backend itself, so it needs their list next to the code.
+  const backend = ['@nestjs/core', 'express', 'fastify', 'koa', 'hono'].some(name => project.dependencies?.[name]) && !all.next && !names;
+  const lock = ['package-lock.json', 'pnpm-lock.yaml', 'yarn.lock'].filter(existsSync);
+  const content = [folder, ...(backend ? ['package.json', ...lock] : [])].join(' ');
   return {
     kind: `${tool} project`,
+    ignore: scripts.build ? ['node_modules', folder] : ['node_modules'],
     version: 'package.json',
     test: hasTest ? `${tool} test` : 'FILL IN: the command that tests the project',
-    build: scripts.build ? `${names}${tool} run build && zip -qr app.zip ${folder}` : archive,
+    build: scripts.build ? `${names}${tool} run build && rm -f app.zip && zip -qr app.zip ${content}` : archive,
     file: 'app.zip',
-    look: scripts.build ? `Make sure that the build writes to the folder "${folder}".` : undefined,
+    look: scripts.build
+      ? `Make sure that the build writes to the folder "${folder}".${backend ? ' The server must install the packages after it unzips the file.' : ''}`
+      : undefined,
     setup: [
       ...(tool === 'npm' ? [] : ['corepack enable']),
       tool === 'npm' ? (existsSync('package-lock.json') ? 'npm ci' : 'npm install --no-package-lock') : `${tool} install --frozen-lockfile`,
@@ -240,10 +248,12 @@ export async function init({ github = false } = {}) {
   if (it.check) write('.github/workflows/checks.yml', checksFile(it));
   const onGitHub = (github || (await wantsGitHub())) && write('.github/workflows/deliver.yml', deliverFile(it, settings));
 
-  if (!hadSettings && git('check-ignore', '-q', it.file).status !== 0) {
+  // The folder does not have to exist yet, so the slash tells Git that it is a folder.
+  const ignore = [it.file, ...(it.ignore ?? []).map(folder => `${folder}/`)].filter(name => git('check-ignore', '-q', '--no-index', name).status !== 0);
+  if (!hadSettings && ignore.length) {
     const old = read('.gitignore');
-    appendFileSync('.gitignore', `${old && !old.endsWith('\n') ? '\n' : ''}${it.file}\n`);
-    console.log(`Added ${it.file} to .gitignore`);
+    appendFileSync('.gitignore', `${old && !old.endsWith('\n') ? '\n' : ''}${ignore.join('\n')}\n`);
+    console.log(`Added to .gitignore: ${ignore.join(', ')}`);
   }
 
   const steps = [

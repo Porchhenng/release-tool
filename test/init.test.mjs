@@ -19,9 +19,9 @@ test('an npm website', () => {
   assert.match(text, /Create the branch for new work: git switch -c develop/);
   assert.deepEqual(settingsOf(it), {
     targets: ['dev', 'qa', 'uat'], branches: { develop: 'dev', master: 'production' }, versionFile: 'package.json',
-    test: 'npm test', build: 'npm run build && zip -qr app.zip dist', file: 'app.zip',
+    test: 'npm test', build: 'npm run build && rm -f app.zip && zip -qr app.zip dist', file: 'app.zip',
   });
-  assert.equal(it.read('.gitignore'), 'dist\napp.zip\n');
+  assert.equal(it.read('.gitignore'), 'dist\napp.zip\nnode_modules/\n');
   assert.match(it.good(['qa', '--dry-run']), /would be qa\/v1\.2\.0-1/);
 
   const before = ['delivery.json', '.gitignore', '.github/workflows/title.yml', '.github/workflows/checks.yml'].map(it.read);
@@ -34,11 +34,19 @@ test('an npm website', () => {
 test('npm projects with other tools', () => {
   const vite = make({ 'pnpm-lock.yaml': '', 'package.json': JSON.stringify({ scripts: { build: 'vite build' }, devDependencies: { vite: '7' } }) });
   const text = vite.good(['init']);
-  assert.equal(settingsOf(vite).build, 'VITE_VERSION=$VERSION VITE_BUILD=$BUILD pnpm run build && zip -qr app.zip dist');
+  assert.equal(settingsOf(vite).build, 'VITE_VERSION=$VERSION VITE_BUILD=$BUILD pnpm run build && rm -f app.zip && zip -qr app.zip dist');
   assert.equal(settingsOf(vite).firstVersion, '1.0.0');
   assert.match(text, /replace each "FILL IN"/);
   assert.equal(vite.read('.github/workflows/checks.yml'), undefined);
   vite.bad(['qa', '--dry-run'], /Fill in "test" first/);
+
+  const nest = make({
+    'package-lock.json': '{}',
+    'package.json': JSON.stringify({ version: '0.0.1', scripts: { test: 'vitest run', build: 'nest build' }, dependencies: { '@nestjs/core': '12' }, devDependencies: { vite: '8', vitest: '5' } }),
+  });
+  assert.match(nest.good(['init']), /The server must install the packages/);
+  assert.equal(settingsOf(nest).build, 'npm run build && rm -f app.zip && zip -qr app.zip dist package.json package-lock.json');
+  assert.equal(nest.read('.gitignore'), 'app.zip\nnode_modules/\ndist/\n');
 
   const backend = make({ 'package.json': JSON.stringify({ version: '1.0.0', scripts: { test: 'node -e 0' } }) });
   backend.good(['init']);

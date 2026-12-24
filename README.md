@@ -72,6 +72,8 @@ The command runs after the version is published. It gets these variables:
 
 If the build command zips a folder such as `dist`, the zip contains that folder. The website is then in `dist` after you unzip it.
 
+For a backend such as NestJS, the zip also contains `package.json` and the lock file. The server unzips the file, runs `npm ci --omit=dev`, and starts the app, for example with `node dist/main.js`.
+
 Never write a password in `delivery.json`, because that file is in Git. Let the command read it from the environment.
 
 To repeat a failed deploy, or to go back to an older version, name the version:
