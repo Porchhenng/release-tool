@@ -2,6 +2,7 @@
 const help = `rel names, tests, builds, publishes and deploys one version.
 
   rel init              set up this project, once
+  rel init --github     also let GitHub deliver after each merge
   rel                   deliver this branch
   rel --dry-run         test and build, but publish nothing
   rel qa                deliver for a target that you name
@@ -26,10 +27,10 @@ try {
   if (command === 'help' || options.includes('--help') || options.includes('-h')) {
     console.log(help);
   } else {
-    const unknown = options.find(option => option !== '--dry-run');
+    const unknown = options.find(option => option !== '--dry-run' && !(option === '--github' && command === 'init'));
     if (unknown) throw new Error(`There is no option ${unknown}. To see all of them, run: rel --help`);
     const commands = {
-      init: async () => (await import('../src/init.mjs')).init(),
+      init: async () => (await import('../src/init.mjs')).init({ github: options.includes('--github') }),
       deploy: async tag => (await import('../src/deploy.mjs')).deployAgain(tag),
       version: async () => console.log((await import('../src/rule.mjs')).nextVersion()),
       title: async (text, branch) => console.log((await import('../src/rule.mjs')).checkTitle(text, branch)),

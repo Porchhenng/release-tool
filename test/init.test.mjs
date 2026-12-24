@@ -93,3 +93,29 @@ test('the title check on GitHub follows the same rule', () => {
   ]) assert.equal(check(title, branch), expected, title);
   assert.equal(it.read('hacked'), undefined);
 });
+
+test('GitHub delivers only when a person asks for it', () => {
+  const file = '.github/workflows/deliver.yml';
+  const it = make({ 'package.json': JSON.stringify({ version: '1.0.0', scripts: { test: 'node -e 0' } }) });
+  it.good(['init']);
+  assert.equal(it.read(file), undefined);
+  it.write('delivery.json', it.read('delivery.json').replace('"uat"', '"sit"'));
+  assert.match(it.good(['init', '--github']), /do not commit these files directly to master/);
+  const text = it.read(file);
+  assert.deepEqual(text.match(/^ {6}- '.*'$/gm).map(line => line.trim().slice(3, -1)), ['develop', 'master', 'dev/**', 'qa/**', 'sit/**']);
+  assert.match(text, /runs-on: ubuntu-latest/);
+  assert.match(text, /npm install\n/);
+  assert.match(text, /GH_TOKEN: \$\{\{ github\.token \}\}/);
+  assert.match(it.good(['init', '--github']), /Left alone: \.github\/workflows\/deliver\.yml/);
+  assert.equal(it.read(file), text);
+  it.bad(['qa', '--github'], /no option --github/);
+
+  const pubspec = 'version: 1.0.0\n  sdk: flutter\n';
+  const iphone = make({ 'pubspec.yaml': pubspec, 'ios/x': '', '.fvmrc': '{}' });
+  iphone.good(['init', '--github']);
+  assert.match(iphone.read(file), /runs-on: macos-26/);
+  assert.match(iphone.read(file), /printf '#!\/bin\/sh\\nexec "\$@"\\n'/);
+  const other = make({ 'package.json': null, 'go.mod': 'module x\n' });
+  other.good(['init', '--github']);
+  assert.match(other.read(file), /install them in a step here/);
+});

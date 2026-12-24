@@ -1,0 +1,5 @@
+name: rel
+description: Tests, builds, publishes and deploys the version of the branch that was merged
+runs:
+  using: node24
+  main: bin/rel.mjs

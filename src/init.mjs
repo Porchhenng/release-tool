@@ -2,6 +2,7 @@
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { createInterface } from 'node:readline/promises';
 import { goToProject } from './project.mjs';
 import { versionIn } from './version-file.mjs';
 
@@ -24,11 +25,11 @@ function npm() {
     build: scripts.build ? `${names}${tool} run build && zip -qr app.zip ${folder}` : archive,
     file: 'app.zip',
     look: scripts.build ? `Make sure that the build writes to the folder "${folder}".` : undefined,
-    checks: [
+    setup: [
       ...(tool === 'npm' ? [] : ['corepack enable']),
       tool === 'npm' ? (existsSync('package-lock.json') ? 'npm ci' : 'npm install') : `${tool} install --frozen-lockfile`,
-      hasTest ? `${tool} test` : undefined,
     ],
+    check: hasTest ? `${tool} test` : undefined,
   };
 }
 
@@ -49,7 +50,8 @@ function flutter() {
     file,
     look: `The build makes ${name}. Change "build" and "file" if you want another one.`,
     flutter: true,
-    checks: ['flutter pub get', 'flutter test'],
+    setup: ['flutter pub get'],
+    check: 'flutter test',
   };
 }
 
@@ -59,7 +61,7 @@ function python() {
   const needs = ['requirements.txt', 'requirements-dev.txt'].filter(existsSync).map(file => `python3 -m pip install -r ${file}`);
   if (!needs.length && existsSync('pyproject.toml')) needs.push('python3 -m pip install .');
   if (test.endsWith('pytest')) needs.push('python3 -m pip install pytest');
-  return { kind: 'Python project', version: 'pyproject.toml', test, build: archive, file: 'app.zip', checks: [...needs, test] };
+  return { kind: 'Python project', version: 'pyproject.toml', test, build: archive, file: 'app.zip', setup: needs, check: test };
 }
 
 const unknown = () => ({
@@ -67,6 +69,7 @@ const unknown = () => ({
   test: 'FILL IN: the command that tests the project',
   build: 'FILL IN: the command that makes the file below',
   file: 'app.zip',
+  setup: [],
 });
 
 function detect() {
@@ -128,6 +131,15 @@ ${checkout}
           END
 `;
 
+const lines = commands => commands.filter(Boolean).map(line => `          ${line}\n`).join('');
+
+const flutterStep = it => (it.flutter ? `
+      - name: Install Flutter
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+${existsSync('.fvmrc') ? '          flutter-version-file: .fvmrc\n' : ''}` : '');
+
 const checksFile = it => `name: Checks
 
 on:
@@ -142,34 +154,91 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-${checkout}${it.flutter ? `
-      - name: Install Flutter
-        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
-        with:
-          channel: stable
-${existsSync('.fvmrc') ? '          flutter-version-file: .fvmrc\n' : ''}` : ''}
+${checkout}${flutterStep(it)}
       - name: Test
         run: |
-${it.checks.filter(Boolean).map(line => `          ${line}\n`).join('')}`;
+${lines([...it.setup, it.check])}`;
 
-export function init() {
+// GitHub runs rel from its own private repo. Only private repos of the same owner can read it there.
+const tool = 'Porchhenng/release-tool@main';
+
+const deliverFile = (it, settings) => `name: Delivery
+
+# Each merge delivers. The branch gives the target, and delivery.json gives the commands.
+on:
+  push:
+    branches:
+${[...Object.keys(settings.branches), ...settings.targets.map(target => `${target}/**`)].map(name => `      - '${name}'\n`).join('')}
+permissions:
+  contents: read
+
+jobs:
+  delivery:
+    name: Delivery
+    runs-on: ${/\b(build ios|build ipa|xcodebuild)\b/.test(settings.build) ? 'macos-26' : 'ubuntu-latest'}
+    timeout-minutes: 45
+    # The version, the build number and the locks are written to the repo.
+    permissions:
+      contents: write
+    steps:
+      - name: Get the code with the whole history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+${flutterStep(it)}${it.flutter && existsSync('.fvmrc') ? `
+      # delivery.json uses fvm, which GitHub does not have. This small program runs the Flutter from .fvmrc.
+      - name: Let fvm mean the installed Flutter
+        run: |
+          mkdir "$RUNNER_TEMP/bin"
+          printf '#!/bin/sh\\nexec "$@"\\n' > "$RUNNER_TEMP/bin/fvm"
+          chmod +x "$RUNNER_TEMP/bin/fvm"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+` : ''}${it.setup.length ? `
+      - name: Install what the project needs
+        run: |
+${lines(it.setup)}` : `
+      # If the project needs other programs or packages, install them in a step here.
+`}
+      - name: Test, build, publish and deploy
+        uses: ${tool}
+        env:
+          GH_TOKEN: \${{ github.token }}
+          # If a command needs a password, add it here from the secrets of the repo:
+          # NAME: \${{ secrets.NAME }}
+`;
+
+// A person can answer only in a terminal. A script uses --github.
+async function wantsGitHub() {
+  if (!process.stdin.isTTY || existsSync('.github/workflows/deliver.yml')) return false;
+  const question = createInterface({ input: process.stdin, output: process.stdout });
+  const answer = await question.question('Must GitHub deliver after each merge? This works only for a private repo. [y/N] ');
+  question.close();
+  return /^y(es)?$/i.test(answer.trim());
+}
+
+export async function init({ github = false } = {}) {
   goToProject();
   const it = detect();
   console.log(`Found: ${it.kind}`);
 
   const write = (file, text) => {
-    if (existsSync(file)) return console.log(`Left alone: ${file} exists already`);
+    if (existsSync(file)) {
+      console.log(`Left alone: ${file} exists already`);
+      return false;
+    }
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, text);
     console.log(`Wrote: ${file}`);
+    return true;
   };
   const hadSettings = existsSync('delivery.json');
   const version = it.version && versionIn(it.version) ? { versionFile: it.version } : { firstVersion: '1.0.0' };
-  const settings = { targets: ['dev', 'qa', 'uat'], branches: branches(), ...version, test: it.test, build: it.build, file: it.file };
-  write('delivery.json', `${JSON.stringify(settings, null, 2)}\n`);
+  const fresh = { targets: ['dev', 'qa', 'uat'], branches: branches(), ...version, test: it.test, build: it.build, file: it.file };
+  write('delivery.json', `${JSON.stringify(fresh, null, 2)}\n`);
+  const settings = hadSettings ? (await import('./settings.mjs')).settings : fresh;
   write('.github/workflows/title.yml', titleFile);
-  const canTest = it.checks?.filter(Boolean).at(-1)?.includes('test');
-  if (canTest) write('.github/workflows/checks.yml', checksFile(it));
+  if (it.check) write('.github/workflows/checks.yml', checksFile(it));
+  const onGitHub = (github || (await wantsGitHub())) && write('.github/workflows/deliver.yml', deliverFile(it, settings));
 
   if (!hadSettings && git('check-ignore', '-q', it.file).status !== 0) {
     const old = read('.gitignore');
@@ -183,14 +252,20 @@ export function init() {
       : 'Read delivery.json, and correct the commands if they are wrong.',
     it.look,
     'For a website or backend, add the deploy commands. The README of rel shows how.',
-    canTest ? undefined : 'Add a GitHub workflow with a job called "Tests" that tests your project.',
+    it.check ? undefined : 'Add a GitHub workflow with a job called "Tests" that tests your project.',
     `Try it: rel ${settings.targets[0]} --dry-run`,
-    'Commit the new files.',
+    onGitHub ? undefined : 'Commit the new files.',
     git('rev-parse', '-q', '--verify', 'develop').status && git('rev-parse', '-q', '--verify', 'origin/develop').status && settings.branches.develop
       ? 'Create the branch for new work: git switch -c develop, then git push -u origin develop'
       : undefined,
+    onGitHub ? 'Commit the new files on that branch for new work.' : undefined,
     'On GitHub, use the title of the pull request for squash merges: Settings, General, Pull Requests.',
     'On GitHub, make the checks "Tests" and "Title" required: Settings, Rules, Rulesets.',
   ].filter(Boolean);
+  if (onGitHub) {
+    const main = Object.keys(settings.branches).find(name => settings.branches[name] === 'production');
+    console.log('\nGitHub now delivers after each push to the branch of a target.');
+    if (main) console.log(`Each push to ${main} publishes a production version, so do not commit these files directly to ${main}.`);
+  }
   if (!hadSettings) console.log(`\nNext steps:\n${steps.map((step, i) => `${i + 1}. ${step}`).join('\n')}`);
 }

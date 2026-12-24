@@ -2,15 +2,19 @@
 
 `rel` names, tests, builds and publishes a version of your project with one command. For a website or backend, it also puts that version on your server.
 
-`rel` and `release-tool` are working names. The tool is not on npm yet.
+`rel` and `release-tool` are working names. The tool is in a private repo and not on npm.
 
 ## Install it on this computer
 
-You need Node 22 or newer, Git, and the GitHub command `gh`. In this folder, run:
+You need Node 22 or newer, Git, the GitHub command `gh`, and access to this repo. Run:
 
 ```sh
+gh repo clone Porchhenng/release-tool
+cd release-tool
 npm link
 ```
+
+To update it, run `git pull` in that folder.
 
 To remove it again, run `npm uninstall -g release-tool`.
 
@@ -34,6 +38,16 @@ To remove it again, run `npm uninstall -g release-tool`.
    ```
 
 The last line shows the name, such as `Published qa/v1.4.0-6`.
+
+## Let GitHub deliver after each merge
+
+1. Run `rel init --github`. You can do this later too, in a project that uses `rel` already.
+2. Commit the new file `.github/workflows/deliver.yml` to your branch for new work, such as `develop`.
+3. If a deploy command needs a password, save it as a secret of the repo, and add it to the last step of that file.
+
+From then on, each push to the branch of a target delivers. A push to the production branch publishes a production version.
+
+This works only in private repos of the owner of this repo. GitHub does not let a public repo use a tool from a private one. The workflow uses the newest code on the `main` branch of this repo, so test a change before you push it.
 
 ## Put a version on a server
 
@@ -91,7 +105,7 @@ Let your hook tool run `rel after-pull` after a merge. It does nothing until you
 - It publishes only to GitHub releases.
 - It gives one version to the whole repo, not one to each app in it.
 - It does not upload to TestFlight, the App Store or Google Play.
-- GitHub cannot start a delivery yet, because the tool is not on npm.
+- GitHub can start a delivery only in private repos.
 - Windows is not tested.
 
 ## Tests
