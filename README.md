@@ -20,7 +20,9 @@ To remove it again, run `npm uninstall -g release-tool`.
 
 ## Set up a project
 
-1. In the project, run `rel init`. It writes `delivery.json` and the GitHub checks, and it does not overwrite your files.
+For every step with its result, read [docs/new-project.md](docs/new-project.md). In short:
+
+1. In the project, run `rel init`. It asks for the names of your branches, and it writes `delivery.json` and the GitHub checks, and it does not overwrite your files.
 2. Read `delivery.json`, and correct what is wrong.
 3. Run `rel qa --dry-run`. It tests and builds, but publishes nothing.
 4. Follow the other steps that `rel init` showed.
@@ -91,7 +93,7 @@ For a complete example with Docker, read [docs/docker-deploy.md](docs/docker-dep
 | Setting | Meaning |
 |---|---|
 | `targets` | Who gets test versions. The first word of a branch, such as `qa/december`, gives the target |
-| `branches` | The single branches, for `dev` and `production` |
+| `branches` | The branches for `dev` and `production`. They can have any name |
 | `versionFile` | The file with the first version, such as `package.json` |
 | `firstVersion` | The first version, for a project without such a file |
 | `test`, `build` | Your commands. They get `VERSION` and `BUILD` |

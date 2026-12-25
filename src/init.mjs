@@ -215,14 +215,36 @@ ${lines(it.setup)}` : `
           # NAME: \${{ secrets.NAME }}
 `;
 
-// A person can answer only in a terminal. A script uses --github.
-async function wantsGitHub() {
-  if (!process.stdin.isTTY || existsSync('.github/workflows/deliver.yml')) return false;
-  const question = createInterface({ input: process.stdin, output: process.stdout });
-  const answer = await question.question('Must GitHub deliver after each merge? This works only for a private repo. [y/N] ');
-  question.close();
-  return /^y(es)?$/i.test(answer.trim());
+// A person can answer only in a terminal. Everywhere else, init uses what it found.
+async function ask(text) {
+  const terminal = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    return await new Promise((resolve, reject) => {
+      terminal.once('close', () => reject(new Error('\nStopped. Nothing was written.')));
+      terminal.question(text).then(answer => resolve(answer.trim()), reject);
+    });
+  } finally {
+    terminal.close();
+  }
 }
+
+async function askBranch(text, found, other) {
+  for (;;) {
+    const name = (await ask(`${text} [${found}] `)) || found;
+    if (git('check-ref-format', '--branch', name).status !== 0) console.log(`Git does not allow a branch called "${name}".`);
+    else if (name === other) console.log('The two branches must be different.');
+    else return name;
+  }
+}
+
+async function askBranches(found) {
+  const [dev, production] = Object.keys(found);
+  const chosen = await askBranch('Which branch collects new work, for the dev versions?', dev);
+  return { [chosen]: 'dev', [await askBranch('Which branch is for production?', production, chosen)]: 'production' };
+}
+
+const askGitHub = async () =>
+  /^y(es)?$/i.test(await ask('Must GitHub deliver after each merge? This works only for a private repo. [y/N] '));
 
 export async function init({ github = false } = {}) {
   goToProject();
@@ -240,13 +262,17 @@ export async function init({ github = false } = {}) {
     return true;
   };
   const hadSettings = existsSync('delivery.json');
+  // All questions come before the first file, so a person can still stop.
+  const person = process.stdin.isTTY;
+  const names = person && !hadSettings ? await askBranches(branches()) : branches();
+  const wantsGitHub = github || (person && !existsSync('.github/workflows/deliver.yml') && (await askGitHub()));
   const version = it.version && versionIn(it.version) ? { versionFile: it.version } : { firstVersion: '1.0.0' };
-  const fresh = { targets: ['dev', 'qa', 'uat'], branches: branches(), ...version, test: it.test, build: it.build, file: it.file };
+  const fresh = { targets: ['dev', 'qa', 'uat'], branches: names, ...version, test: it.test, build: it.build, file: it.file };
   write('delivery.json', `${JSON.stringify(fresh, null, 2)}\n`);
   const settings = hadSettings ? (await import('./settings.mjs')).settings : fresh;
   write('.github/workflows/title.yml', titleFile);
   if (it.check) write('.github/workflows/checks.yml', checksFile(it));
-  const onGitHub = (github || (await wantsGitHub())) && write('.github/workflows/deliver.yml', deliverFile(it, settings));
+  const onGitHub = wantsGitHub && write('.github/workflows/deliver.yml', deliverFile(it, settings));
 
   // The folder does not have to exist yet, so the slash tells Git that it is a folder.
   const ignore = [it.file, ...(it.ignore ?? []).map(folder => `${folder}/`)].filter(name => git('check-ignore', '-q', '--no-index', name).status !== 0);
@@ -256,6 +282,7 @@ export async function init({ github = false } = {}) {
     console.log(`Added to .gitignore: ${ignore.join(', ')}`);
   }
 
+  const dev = Object.keys(settings.branches).find(name => settings.branches[name] === 'dev');
   const steps = [
     settings.test.startsWith('FILL IN') || settings.build.startsWith('FILL IN')
       ? 'Open delivery.json and replace each "FILL IN".'
@@ -265,8 +292,8 @@ export async function init({ github = false } = {}) {
     it.check ? undefined : 'Add a GitHub workflow with a job called "Tests" that tests your project.',
     `Try it: rel ${settings.targets[0]} --dry-run`,
     onGitHub ? undefined : 'Commit the new files.',
-    git('rev-parse', '-q', '--verify', 'develop').status && git('rev-parse', '-q', '--verify', 'origin/develop').status && settings.branches.develop
-      ? 'Create the branch for new work: git switch -c develop, then git push -u origin develop'
+    dev && ['', 'origin/'].every(where => git('rev-parse', '-q', '--verify', where + dev).status)
+      ? `Create the branch for new work: git switch -c ${dev}, then git push -u origin ${dev}`
       : undefined,
     onGitHub ? 'Commit the new files on that branch for new work.' : undefined,
     'On GitHub, use the title of the pull request for squash merges: Settings, General, Pull Requests.',

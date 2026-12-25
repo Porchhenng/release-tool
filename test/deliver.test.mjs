@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { project } from './helper.mjs';
+import { appSettings, project } from './helper.mjs';
 
 test('the branch gives the target', () => {
   const { git, good, bad } = project();
@@ -21,6 +21,14 @@ test('the branch gives the target', () => {
   assert.match(good(['uat', 'v2.0.0', '--dry-run']), /would be uat\/v2\.0\.0-1/);
   bad(['sit', '--dry-run'], /must be one of these: dev, qa, uat/);
   bad(['qa', '1.0', '--dry-run'], /must look like 1\.4\.0/);
+});
+
+test('the branches can have any name', () => {
+  const { git, good } = project({ settings: { ...appSettings, branches: { 'team/next': 'dev', live: 'production' } } });
+  git('switch', '-q', '-c', 'team/next');
+  assert.match(good(['--dry-run']), /would be dev\/v1\.0\.0-1/);
+  git('switch', '-q', '-c', 'live');
+  assert.match(good(['--dry-run']), /would be v1\.0\.0\./);
 });
 
 test('it works from a folder inside the project', () => {
