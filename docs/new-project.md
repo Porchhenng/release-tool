@@ -13,7 +13,23 @@
 > | `cd release-tool`, then `npm link` | Makes the command `rel` available in every folder |
 > | `gh repo create my-app --private --source . --push` | In your project: puts it on GitHub, if it is not there yet |
 
+## The steps
+
+| Step | What you have at the end | Main command |
+|---|---|---|
+| 1. Set up the project | The settings of your project in one file | `rel init` |
+| 2. Choose who delivers | A decision: GitHub, you, or your computer after a pull | |
+| 3. Try it without publishing | Proof that the tests and the build work | `rel dev --dry-run` |
+| 4. Make the first dev version | `dev/v1.0.0-1` on GitHub | `rel` |
+| 5. Release a change | A new dev version, made from a pull request | `gh pr merge` |
+| 6. Add a deploy command | The version runs on your server | `rel deploy` |
+| 7. Release to production | `v1.0.0` on GitHub | `rel` |
+
+Steps 1 to 4 are for the first time only. Step 5 is your daily work.
+
 ## Step 1: Set up the project
+
+*At the end, all settings of your project are in one file, `delivery.json`.*
 
 ```sh
 rel init
@@ -47,6 +63,8 @@ Press Enter to accept the name in the brackets, or type your own. The branches c
 
 ## Step 2: Choose who delivers
 
+*Decide who runs `rel` after a merge. Choose one way, and follow only its line in the next steps.*
+
 | Way | Choose it if | Set it up |
 |---|---|---|
 | A. GitHub | The repo is private and has the same owner as `rel`, and the server is on the internet or there is no server | Answer `y` in step 1, or run `rel init --github` later |
@@ -62,18 +80,34 @@ post-merge:
       run: rel after-pull
 ```
 
-| Command | What it does | Output |
-|---|---|---|
-| `lefthook install` | Lets Git run the file after each pull | `sync hooks: post-merge` |
-| `git config delivery.afterPull true` | Turns it on, only for your copy | Nothing |
+```sh
+lefthook install
+git config delivery.afterPull true
+```
+
+The first command lets Git run the file after each pull. The second turns the delivery on, only for your copy of the project.
+
+Output:
+
+```output
+sync hooks: post-merge
+```
 
 ## Step 3: Try it without publishing
+
+*Find mistakes now, while nobody can see them.*
 
 ```sh
 git switch -c develop
 ```
 
 It creates the branch for new work, and moves you to it.
+
+Output:
+
+```output
+Switched to a new branch 'develop'
+```
 
 ```sh
 rel dev --dry-run
@@ -93,11 +127,33 @@ If a test or the build fails, you see its error here. Repair it before you conti
 
 ## Step 4: Make the first dev version
 
-| Command | What it does | Output |
-|---|---|---|
-| `git add .` | Chooses the new files | Nothing |
-| `git commit -m "ci: deliver with rel"` | Saves them | The number of changed files |
-| `git push -u origin develop` | Sends the branch to GitHub. In way A, this starts the first delivery | `[new branch] develop -> develop` |
+*At the end, `dev/v1.0.0-1` is on GitHub, and testers can download it.*
+
+```sh
+git add .
+git commit -m "ci: deliver with rel"
+```
+
+It saves the new files in Git, on your computer.
+
+Output:
+
+```output
+[develop 1a2b3c4] ci: deliver with rel
+ 4 files changed, ...
+```
+
+```sh
+git push -u origin develop
+```
+
+It sends the branch to GitHub. In way A, this starts the first delivery.
+
+Output:
+
+```output
+ * [new branch]      develop -> develop
+```
 
 In ways B and C, deliver this first version yourself:
 
@@ -119,22 +175,64 @@ Published dev/v1.0.0-1
 Then change one setting on GitHub, only once:
 
 ```sh
-gh api -X PATCH "repos/{owner}/{repo}" -f squash_merge_commit_title=PR_TITLE -f squash_merge_commit_message=COMMIT_MESSAGES -q .squash_merge_commit_title
+gh api -X PATCH "repos/{owner}/{repo}" \
+  -f squash_merge_commit_title=PR_TITLE \
+  -f squash_merge_commit_message=COMMIT_MESSAGES \
+  -q .squash_merge_commit_title
 ```
 
-It tells GitHub to keep the title of a pull request when you squash. `rel` counts the version from these titles. The output is `PR_TITLE`.
+It tells GitHub to keep the title of a pull request when you squash. `rel` counts the version from these titles.
+
+Output:
+
+```output
+PR_TITLE
+```
 
 Also make the checks "Tests" and "Title" required on GitHub, in Settings, Rules, Rulesets. In a private repo, this needs a paid plan. Without it, look at the checks yourself before you merge.
 
 ## Step 5: Release a change
 
-This is the daily work. Create a branch with `git switch -c feature/dark-mode`, change the code, commit it, and push it with `git push -u origin feature/dark-mode`.
+*This is your daily work: a change becomes a new dev version.*
+
+```sh
+git switch -c feature/dark-mode
+```
+
+It creates a branch for your change. Now change the code and commit it.
+
+Output:
+
+```output
+Switched to a new branch 'feature/dark-mode'
+```
+
+```sh
+git push -u origin feature/dark-mode
+```
+
+It sends your branch to GitHub.
+
+Output:
+
+```output
+ * [new branch]      feature/dark-mode -> feature/dark-mode
+```
 
 ```sh
 gh pr create --base develop --title "feat: dark mode" --body ""
 ```
 
-It opens a pull request into `develop`. The start of the title gives the version:
+It opens a pull request into `develop`. The start of the title is important, because it gives the version.
+
+Output:
+
+```output
+Creating pull request for feature/dark-mode into develop in OWNER/my-app
+https://github.com/OWNER/my-app/pull/1
+```
+
+The start of the title gives the version:
 
 | Title | Version after 1.4.0 |
 |---|---|
@@ -143,13 +241,6 @@ It opens a pull request into `develop`. The start of the title gives the version
 | `feat!: new accounts` | 2.0.0 |
 
 Before the first production version, the version stays the same, and only the build number goes up.
-
-Output:
-
-```output
-Creating pull request for feature/dark-mode into develop in OWNER/my-app
-https://github.com/OWNER/my-app/pull/1
-```
 
 ```sh
 gh pr checks --watch
@@ -209,6 +300,8 @@ For testers in qa or uat, do the same on a branch such as `qa/december`. The ver
 
 ## Step 6: Add a deploy command, if you need one
 
+*At the end, a published version also runs on your server.*
+
 A mobile app or a tool that people download does not need this step. A website or a backend does, because publishing only puts the file on GitHub.
 
 Write a script in the project, such as `deploy.sh`. Then add it to `delivery.json` for each target that has a server:
@@ -256,11 +349,44 @@ Running on dev: dev/v1.0.0-1
 
 ## Step 7: Release to production
 
-| Command | What it does | Output |
-|---|---|---|
-| `gh pr create --base main --head develop --title "feat: first release" --body ""` | Opens a pull request from `develop` into `main` | The address of the pull request |
-| `gh pr checks --watch` | Waits for the checks | `All checks were successful` |
-| `gh pr merge --merge` | Merges it. Do not squash here, because `rel` needs the single titles | `Merged pull request` |
+*At the end, `v1.0.0` is on GitHub, and it is ready for your users.*
+
+```sh
+gh pr create --base main --head develop \
+  --title "feat: first release" --body ""
+```
+
+It opens a pull request from `develop` into `main`.
+
+Output:
+
+```output
+https://github.com/OWNER/my-app/pull/2
+```
+
+```sh
+gh pr checks --watch
+```
+
+It waits for the checks.
+
+Output:
+
+```output
+All checks were successful
+```
+
+```sh
+gh pr merge --merge
+```
+
+It merges the pull request. Do not squash here, because `rel` needs the single titles.
+
+Output:
+
+```output
+✓ Merged pull request OWNER/my-app#2 (feat: first release)
+```
 
 | Way | What you do after the merge |
 |---|---|
@@ -268,7 +394,7 @@ Running on dev: dev/v1.0.0-1
 | B. You | `git switch main`, `git pull`, `rel` |
 | C. After a pull | `git switch main`, `git pull` |
 
-Output of `rel`:
+In way B, `rel` then prints this. In way C, `git pull` prints it:
 
 ```output
 Preparing v1.0.0 from main
