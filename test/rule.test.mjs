@@ -81,6 +81,24 @@ test('titles are checked for features, but not between targets', () => {
   good(['title', 'Bring December to uat', 'qa/december']);
 });
 
+test('scripts can ask for the target of a branch and for the next build number', () => {
+  const { good, bad, git, tag, tags } = project();
+  assert.equal(good(['target']), 'production');
+  assert.equal(good(['target', 'develop']), 'dev');
+  assert.equal(good(['target', 'qa/december']), 'qa');
+  bad(['target', 'feature/x'], /feature\/x does not belong to a target/);
+  git('switch', '-q', '--detach');
+  bad(['target'], /not on a branch/);
+  assert.equal(good(['build-number']), '1');
+  tag('build/4');
+  tag('qa/v1.0.0-6');
+  const before = tags();
+  assert.equal(good(['build-number']), '7');
+  assert.equal(good(['build-number']), '7');
+  assert.equal(tags(), before);
+  bad(['build-number', '--dry-run'], /has no dry run/);
+});
+
 test('wrong settings are explained before any work', () => {
   const { bad, write, work } = project();
   const wrong = (change, message) => {
@@ -89,6 +107,7 @@ test('wrong settings are explained before any work', () => {
   };
   wrong({ targets: [] }, /"targets" must be a list/);
   wrong({ targets: ['qa', 'production'] }, /"production" cannot be the name/);
+  wrong({ targets: ['qa', 'target'] }, /"target" cannot be the name/);
   wrong({ branches: { develop: 'sit' } }, /"sit", which is not in "targets"/);
   wrong({ build: 'FILL IN: the command' }, /Fill in "build" first/);
   wrong({ deploy: { sit: 'true' } }, /"deploy" uses the target "sit"/);

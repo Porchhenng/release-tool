@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { goToProject } from './project.mjs';
 
 const text = value => typeof value === 'string' && value.trim() !== '';
-const usedNames = ['production', 'build', 'feature', 'hotfix', 'init', 'deploy', 'version', 'title', 'after-pull', 'help'];
+const usedNames = ['production', 'build', 'feature', 'hotfix', 'init', 'deploy', 'version', 'build-number', 'target', 'title', 'after-pull', 'help'];
 
 function problemWith(it) {
   if (!Array.isArray(it.targets) || !it.targets.length) return '"targets" must be a list, such as ["dev", "qa"].';

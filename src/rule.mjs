@@ -53,6 +53,12 @@ export function targetOf(branch) {
   return slash > 0 && settings.targets.includes(first) ? first : undefined;
 }
 
+export function showTarget(branch = git('branch', '--show-current')) {
+  const target = targetOf(branch);
+  if (target) return target;
+  throw new Error(branch ? `The branch ${branch} does not belong to a target.` : 'You are not on a branch. Name one, such as: rel target develop');
+}
+
 // ---------- Version ----------
 
 const parts = name => name.replace(/^v/, '').split('.').map(Number);
