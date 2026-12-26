@@ -2,9 +2,25 @@
 
 `rel` names, tests, builds and publishes a version of your project with one command. For a website or backend, it also puts that version on your server.
 
-`rel` and `release-tool` are working names. The tool is in a private repo and not on npm.
+It works with npm, Flutter and Python projects. For another language, you write the commands yourself.
 
-## Install it on this computer
+## How it works
+
+![rel reads delivery.json, runs the commands of the project, and works with GitHub and your server](docs/diagrams/architecture.svg)
+
+1. You merge a pull request with a title such as `feat: dark mode`.
+2. `rel` reads the branch and the titles, and makes the name, such as `qa/v1.4.0-6`.
+3. It tests and builds the project with the project's own commands.
+4. It publishes the built file on GitHub Releases.
+5. If the target has a deploy command, `rel` runs it, and your server gets the new version.
+
+This is one delivery in detail:
+
+![rel checks the code, makes the name, tests, builds, publishes and deploys](docs/diagrams/delivery.svg)
+
+## Install it
+
+`rel` is not on npm. You install it from this repo.
 
 You need Node 22 or newer, Git, the GitHub command `gh`, and access to this repo. Run:
 
@@ -113,9 +129,14 @@ Let your hook tool run `rel after-pull` after a merge. It does nothing until you
 - It does not upload to TestFlight, the App Store or Google Play.
 - GitHub can start a delivery only in private repos.
 - Windows is not tested.
+- Python and Flutter are tested only with a dry run.
 
 ## Tests
 
 ```sh
 npm test
 ```
+
+## License
+
+[MIT](LICENSE)
