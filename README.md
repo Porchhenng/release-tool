@@ -22,7 +22,7 @@ This is one delivery in detail:
 
 `rel` is not on npm. You install it from this repo.
 
-You need Node 22 or newer, Git, the GitHub command `gh`, and access to this repo. Run:
+You need Node 22 or newer, Git, and the GitHub command `gh`. Run:
 
 ```sh
 gh repo clone Porchhenng/release-tool
@@ -65,7 +65,7 @@ The last line shows the name, such as `Published qa/v1.4.0-6`.
 
 From then on, each push to the branch of a target delivers. A push to the production branch publishes a production version.
 
-This works only in private repos of the owner of this repo. GitHub does not let a public repo use a tool from a private one. The workflow uses the newest code on the `main` branch of this repo, so test a change before you push it.
+The workflow uses the newest code on the `main` branch of this repo. To choose yourself when that code changes, replace `@main` in `deliver.yml` with the full ID of a commit.
 
 ## Put a version on a server
 
@@ -127,7 +127,6 @@ Let your hook tool run `rel after-pull` after a merge. It does nothing until you
 - It publishes only to GitHub releases.
 - It gives one version to the whole repo, not one to each app in it.
 - It does not upload to TestFlight, the App Store or Google Play.
-- GitHub can start a delivery only in private repos.
 - Windows is not tested.
 - Python and Flutter are tested only with a dry run.
 

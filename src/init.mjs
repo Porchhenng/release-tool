@@ -167,7 +167,7 @@ ${checkout}${flutterStep(it)}
         run: |
 ${lines([...it.setup, it.check])}`;
 
-// GitHub runs rel from its own private repo. Only private repos of the same owner can read it there.
+// GitHub runs rel from its own public repo, so every project can use it.
 const tool = 'Porchhenng/release-tool@main';
 
 const deliverFile = (it, settings) => `name: Delivery
@@ -244,7 +244,7 @@ async function askBranches(found) {
 }
 
 const askGitHub = async () =>
-  /^y(es)?$/i.test(await ask('Must GitHub deliver after each merge? This works only for a private repo. [y/N] '));
+  /^y(es)?$/i.test(await ask('Must GitHub deliver after each merge? [y/N] '));
 
 export async function init({ github = false } = {}) {
   goToProject();

@@ -4,7 +4,7 @@
 
 > **Before you start.** This is preparation, and not a part of `rel`. Skip it if you did it already.
 >
-> You need Git, Node 22 or newer, the GitHub command `gh`, and access to the private repo of `rel`. Your project must be on GitHub, with at least one commit.
+> You need Git, Node 22 or newer, and the GitHub command `gh`. Your project must be on GitHub, with at least one commit.
 >
 > | Command | What it does |
 > |---|---|
@@ -43,7 +43,7 @@ Output:
 Found: npm project
 Which branch collects new work, for the dev versions? [develop]
 Which branch is for production? [main]
-Must GitHub deliver after each merge? This works only for a private repo. [y/N] n
+Must GitHub deliver after each merge? [y/N] n
 Wrote: delivery.json
 Wrote: .github/workflows/title.yml
 Wrote: .github/workflows/checks.yml
@@ -67,8 +67,8 @@ Press Enter to accept the name in the brackets, or type your own. The branches c
 
 | Way | Choose it if | Set it up |
 |---|---|---|
-| A. GitHub | The repo is private and has the same owner as `rel`, and the server is on the internet or there is no server | Answer `y` in step 1, or run `rel init --github` later |
-| B. You | The repo is public, or the app runs on your own computer | Nothing more |
+| A. GitHub | The server is on the internet, or there is no server | Answer `y` in step 1, or run `rel init --github` later |
+| B. You | The app runs on your own computer, or you want to choose when to deliver | Nothing more |
 | C. Your computer, after each pull | The same as B, but you do not want to type `rel` | See below |
 
 Only for way C, add this to `lefthook.yml`:
